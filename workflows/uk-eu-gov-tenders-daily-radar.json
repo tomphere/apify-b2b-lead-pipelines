@@ -1,0 +1,214 @@
+{
+  "name": "UK + EU Public IT & Software Tenders Daily Radar -> Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 7,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "c74a1f10-1b2c-4d8e-9201-govradar0001",
+      "name": "Daily Schedule Trigger (07:00 UTC)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/blueoceanstar~uk-gov-tenders-intel/run-sync-get-dataset-items?maxTotalChargeUsd=0.20",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"sources\": [\"contracts_finder\", \"find_a_tender\"],\n  \"stages\": [\"tender\"],\n  \"cpvPrefixes\": [\"72\", \"48\"],\n  \"smeOnly\": true,\n  \"maxTenders\": 25\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "c74a1f10-1b2c-4d8e-9202-govradar0002",
+      "name": "Fetch UK Gov IT Tenders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/blueoceanstar~eu-ted-tenders-intel/run-sync-get-dataset-items?maxTotalChargeUsd=0.20",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"countries\": [\"DE\", \"FR\", \"NL\"],\n  \"stages\": [\"tender\"],\n  \"cpvPrefixes\": [\"72\", \"48\"],\n  \"maxTenders\": 25\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "c74a1f10-1b2c-4d8e-9203-govradar0003",
+      "name": "Fetch EU TED IT Tenders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "c74a1f10-1b2c-4d8e-9204-govradar0004",
+      "name": "Merge UK + EU Notices",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        740,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.all().map((item) => item.json).filter((r) => r && r.title);\nconst seen = new Set();\nconst normalized = [];\nfor (const item of raw) {\n  const id = item.ocid || item.publicationNumber || item.noticeUrl || item.title;\n  if (seen.has(id)) continue;\n  seen.add(id);\n  const region = item.publicationNumber ? `EU-${item.buyerCountry || 'EEA'}` : 'UK';\n  const currency = item.valueCurrency || (region === 'UK' ? 'GBP' : 'EUR');\n  const amount = typeof item.valueAmount === 'number' ? item.valueAmount : null;\n  normalized.push({\n    region,\n    title: item.title,\n    buyerName: item.buyerName || 'Public Buyer',\n    buyerEmail: item.buyerEmail || 'Email N/A',\n    amountLabel: amount !== null ? `${currency} ${amount.toLocaleString('en-US')}` : 'Value N/A',\n    amountSort: amount ?? 0,\n    deadline: item.deadlineDate || item.publicationDate || 'See notice',\n    noticeUrl: item.noticeUrl || ''\n  });\n}\nnormalized.sort((a, b) => b.amountSort - a.amountSort);\nconst top = normalized.slice(0, 15);\nconst lines = top.map((t, idx) =>\n  `*${idx + 1}. [${t.region}] ${t.title}* — *${t.amountLabel}* | Buyer: ${t.buyerName} (${t.buyerEmail}) | Date: ${t.deadline} | <${t.noticeUrl}|Notice>`\n);\nconst text = `:classical_building: *Daily UK + EU Public IT/Software Tenders (CPV 72/48)* — ${normalized.length} notices\\n\\n` + (lines.length ? lines.join('\\n') : '_No new IT/Software tenders matched today._');\nreturn [{ json: { text, noticeCount: normalized.length } }];"
+      },
+      "id": "c74a1f10-1b2c-4d8e-9205-govradar0005",
+      "name": "Normalize & Format Tender Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SLACK_WEBHOOK_URL}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": {{JSON.stringify($json.text)}}\n}",
+        "options": {}
+      },
+      "id": "c74a1f10-1b2c-4d8e-9206-govradar0006",
+      "name": "Post Tenders to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        320
+      ]
+    }
+  ],
+  "connections": {
+    "Daily Schedule Trigger (07:00 UTC)": {
+      "main": [
+        [
+          {
+            "node": "Fetch UK Gov IT Tenders",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch EU TED IT Tenders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch UK Gov IT Tenders": {
+      "main": [
+        [
+          {
+            "node": "Merge UK + EU Notices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch EU TED IT Tenders": {
+      "main": [
+        [
+          {
+            "node": "Merge UK + EU Notices",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge UK + EU Notices": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Format Tender Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Format Tender Digest": {
+      "main": [
+        [
+          {
+            "node": "Post Tenders to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

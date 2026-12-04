@@ -1,0 +1,144 @@
+{
+  "name": "SEC Form D Weekly Operating Startup Leads -> Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "b62b9e31-0c5d-4d6e-a101-secformd0001",
+      "name": "Schedule Trigger (Mon 08:00 UTC)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/blueoceanstar~sec-form-d-funding-leads/run-sync-get-dataset-items?maxTotalChargeUsd=0.25",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"onlyNewFilings\": true,\n  \"excludePooledFunds\": true,\n  \"states\": [\"CA\", \"NY\", \"TX\", \"MA\"],\n  \"minAmountSoldUsd\": 250000,\n  \"maxLeads\": 25\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "b62b9e31-0c5d-4d6e-a102-secformd0002",
+      "name": "Fetch Fresh SEC Form D Startups",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map((item) => item.json).filter((r) => r && r.companyName);\nconst seen = new Set();\nconst unique = [];\nfor (const row of rows) {\n  const key = row.accessionNumber || `${row.cik}:${row.companyName}`;\n  if (seen.has(key)) continue;\n  seen.add(key);\n  unique.push(row);\n}\nunique.sort((a, b) => (Number(b.totalAmountSoldUsd) || 0) - (Number(a.totalAmountSoldUsd) || 0));\nconst top = unique.slice(0, 12);\nconst lines = top.map((r, idx) => {\n  const raised = typeof r.totalAmountSoldUsd === 'number' ? `$${r.totalAmountSoldUsd.toLocaleString('en-US')}` : 'Undisclosed';\n  const signer = r.signerName ? `${r.signerName}${r.signerTitle ? ` (${r.signerTitle})` : ''}` : 'Signer N/A';\n  const phone = r.phone || 'Phone N/A';\n  const loc = [r.city, r.state].filter(Boolean).join(', ');\n  return `*${idx + 1}. ${r.companyName}* (${loc || 'US'}) — *${raised}* | ${r.industryGroup || 'Tech'} | ${signer} · ${phone} | <${r.filingUrl}|EDGAR>`;\n});\nconst header = `:rocket: *Weekly SEC Form D Operating Startup Leads* (${unique.length} non-pooled filings >= $250k)`;\nconst body = lines.length > 0 ? lines.join('\\n') : '_No qualifying operating startup Form D filings found in this window._';\nreturn [{ json: { text: `${header}\\n\\n${body}`, leadCount: unique.length } }];"
+      },
+      "id": "b62b9e31-0c5d-4d6e-a103-secformd0003",
+      "name": "Format Slack Lead Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SLACK_WEBHOOK_URL}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": {{JSON.stringify($json.text)}}\n}",
+        "options": {}
+      },
+      "id": "b62b9e31-0c5d-4d6e-a104-secformd0004",
+      "name": "Post to Slack Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1020,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (Mon 08:00 UTC)": {
+      "main": [
+        [
+          {
+            "node": "Fetch Fresh SEC Form D Startups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Fresh SEC Form D Startups": {
+      "main": [
+        [
+          {
+            "node": "Format Slack Lead Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Slack Lead Digest": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

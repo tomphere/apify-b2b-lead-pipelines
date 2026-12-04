@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "shopify-app-intel": {
+      "url": "https://blueoceanstar--shopify-app-intel-mcp.apify.actor/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_APIFY_API_TOKEN",
+        "Accept": "application/json, text/event-stream"
+      }
+    }
+  }
+}
