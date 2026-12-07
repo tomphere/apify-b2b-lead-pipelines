@@ -97,6 +97,8 @@ claude mcp add --transport http shopify-app-intel \
 ## 4. Tutorials & Case Studies
 
 - **SEC Form D Pipeline Guide:** [How to Filter Out 50%+ Noise in SEC EDGAR Form D Filings to Find Freshly Funded US Startups](https://dev.to/tomphere/how-to-filter-out-50-noise-in-sec-edgar-form-d-filings-to-find-freshly-funded-us-startups-cd1) (Dev.to)
+- **Shopify MCP & Negative-Review Benchmark:** [How I Used an MCP Server and 82 Negative Shopify Reviews to Pick My Micro-SaaS Niche](https://dev.to/tomphere/how-i-used-an-mcp-server-and-82-negative-shopify-reviews-to-pick-my-micro-saas-niche-46ei) (Dev.to)
+- **UK & EU Public IT Tenders Radar Guide:** [Monitoring UK & EU Public IT Tenders Daily via Official OCDS and TED v3 APIs (No Scraping)](https://dev.to/tomphere/monitoring-uk-eu-public-it-tenders-daily-via-official-ocds-and-ted-v3-apis-no-scraping-h1d) (Dev.to)
 - **Hosted MCP Documentation & JSON Snippets:** [stockguard.fly.dev/mcp-intel](https://stockguard.fly.dev/mcp-intel)
 - **Resulting Micro-SaaS Case Study:** [StockGuard Safe Inventory Sync](https://stockguard.fly.dev/product)
 
